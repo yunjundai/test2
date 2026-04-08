@@ -1,0 +1,735 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>社群霸凌模擬體驗 (Gemini AI + 真實圖片版)</title>
+<style>
+    :root {
+        --primary-bg: #fafafa;
+        --phone-border: #333;
+        --accent-red: #ed4956;
+        --link-blue: #0095f6;
+        --chat-bg: #f1f0f0;
+        --user-msg-bg: #0095f6;
+    }
+
+    body {
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+        background: #000;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        min-height: 100vh;
+        margin: 0;
+        overflow: hidden;
+    }
+
+    /* 滿版外框 */
+    .phone-container {
+        width: 100vw;
+        height: 100vh;
+        background: white;
+        position: relative;
+        overflow: hidden;
+        display: flex;
+        flex-direction: row;
+        box-shadow: none;
+        border: none;
+        border-radius: 0;
+    }
+
+    /* 左側圖片區 */
+    .left-panel {
+        flex: 1;
+        background: #000;
+        position: relative;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        overflow: hidden;
+    }
+
+    .left-panel img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        display: block;
+        transition: opacity 0.3s;
+    }
+
+    /* 圖片載入中的 Loading 指示器 */
+    .image-loader {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        color: #fff;
+        font-size: 16px;
+        display: none;
+        z-index: 2;
+    }
+
+    /* 右側互動區 */
+    .right-panel {
+        width: 500px;
+        min-width: 400px;
+        background: white;
+        display: flex;
+        flex-direction: column;
+        border-left: 1px solid #dbdbdb;
+        position: relative;
+        z-index: 10;
+    }
+
+    /* 頂部導航 */
+    .app-header {
+        height: 80px;
+        border-bottom: 1px solid #dbdbdb;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 0 24px;
+        background: white;
+        flex-shrink: 0;
+    }
+
+    .header-title {
+        font-weight: 700;
+        font-size: 28px;
+    }
+
+    /* 內容區域 */
+    .scroll-content {
+        flex: 1;
+        overflow-y: auto;
+        scroll-behavior: smooth;
+    }
+
+    /* 貼文樣式 */
+    .post-header {
+        padding: 20px 24px;
+        display: flex;
+        align-items: center;
+        border-bottom: 1px solid #efefef;
+    }
+    
+    .avatar {
+        width: 60px;
+        height: 60px;
+        border-radius: 50%;
+        background: linear-gradient(45deg, #f09433, #e6683c, #dc2743, #cc2366, #bc1888);
+        padding: 3px;
+        margin-right: 16px;
+    }
+    
+    .avatar-inner {
+        width: 100%;
+        height: 100%;
+        background: #eee;
+        border-radius: 50%;
+        border: 2px solid white;
+    }
+
+    .username {
+        font-weight: 600;
+        font-size: 24px;
+        color: #262626;
+    }
+
+    .action-bar {
+        padding: 16px 24px;
+        display: flex;
+        gap: 24px;
+        font-size: 42px;
+    }
+
+    .likes-section {
+        padding: 0 24px;
+        font-weight: 600;
+        font-size: 24px;
+        margin-bottom: 12px;
+    }
+
+    .caption-section {
+        padding: 0 24px;
+        font-size: 24px;
+        margin-bottom: 20px;
+        line-height: 1.6;
+    }
+
+    /* 留言區 */
+    .comments-section {
+        padding: 0 24px;
+        padding-bottom: 110px;
+    }
+
+    .comment-item {
+        font-size: 24px;
+        margin-bottom: 16px;
+        line-height: 1.6;
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        animation: slideIn 0.2s ease-out;
+    }
+
+    .comment-content {
+        word-break: break-word;
+    }
+
+    .delete-btn {
+        font-size: 18px;
+        color: #999;
+        margin-left: 12px;
+        cursor: pointer;
+        white-space: nowrap;
+        padding-top: 4px;
+    }
+
+    .highlight-toxic {
+        background-color: rgba(237, 73, 86, 0.1);
+        border-radius: 8px;
+        padding: 6px 12px;
+        margin-left: -12px;
+        margin-right: -12px;
+    }
+
+    /* 底部導航 */
+    .app-footer {
+        height: 90px;
+        border-top: 1px solid #dbdbdb;
+        display: flex;
+        justify-content: space-around;
+        align-items: center;
+        background: white;
+        font-size: 46px;
+        flex-shrink: 0;
+    }
+
+    .badge {
+        position: absolute;
+        top: 4px;
+        right: 8px;
+        background: var(--accent-red);
+        color: white;
+        border-radius: 50%;
+        padding: 4px 8px;
+        font-size: 18px;
+        font-weight: bold;
+        min-width: 24px;
+        text-align: center;
+        display: none;
+        border: 2px solid white;
+    }
+
+    /* 控制面板 */
+    .control-panel {
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100vw;
+        height: 100vh;
+        background: rgba(255,255,255,0.95);
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        align-items: center;
+        z-index: 100;
+        text-align: center;
+        padding: 20px;
+        box-sizing: border-box;
+        backdrop-filter: blur(10px);
+    }
+
+    .btn {
+        padding: 20px 50px;
+        border-radius: 16px;
+        font-size: 28px;
+        font-weight: 600;
+        cursor: pointer;
+        border: none;
+        margin: 12px;
+        transition: transform 0.2s, box-shadow 0.2s;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+    }
+
+    .btn:hover { transform: translateY(-2px); box-shadow: 0 10px 20px rgba(0,0,0,0.1); }
+
+    .btn-start { background: var(--link-blue); color: white; }
+    .btn-ai { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; }
+    
+    .btn-stop {
+        background: var(--accent-red);
+        color: white;
+        position: fixed;
+        bottom: 40px;
+        left: 50%;
+        transform: translateX(-50%);
+        z-index: 50;
+        display: none;
+        box-shadow: 0 4px 15px rgba(237, 73, 86, 0.4);
+        padding: 20px 50px;
+        font-size: 32px;
+        border-radius: 40px;
+    }
+
+    /* AI Chat Area */
+    .chat-container {
+        width: 100%;
+        max-width: 600px;
+        height: 400px;
+        border: 1px solid #ddd;
+        border-radius: 20px;
+        margin-top: 24px;
+        display: flex;
+        flex-direction: column;
+        background: white;
+        text-align: left;
+        box-shadow: 0 10px 30px rgba(0,0,0,0.05);
+    }
+
+    .chat-messages {
+        flex: 1;
+        overflow-y: auto;
+        padding: 24px;
+        font-size: 22px;
+    }
+
+    .chat-input-area {
+        display: flex;
+        border-top: 1px solid #eee;
+        padding: 16px;
+        background: #fafafa;
+        border-bottom-left-radius: 20px;
+        border-bottom-right-radius: 20px;
+    }
+
+    .chat-input {
+        flex: 1;
+        border: 1px solid #ddd;
+        border-radius: 24px;
+        padding: 16px 20px;
+        outline: none;
+        font-size: 22px;
+    }
+
+    .chat-send {
+        background: transparent;
+        border: none;
+        color: var(--link-blue);
+        font-weight: bold;
+        font-size: 24px;
+        cursor: pointer;
+        padding: 0 20px;
+    }
+
+    .msg {
+        margin-bottom: 12px;
+        padding: 12px 16px;
+        border-radius: 16px;
+        max-width: 80%;
+        line-height: 1.5;
+    }
+
+    .msg-ai { background: #f1f0f0; color: #333; align-self: flex-start; border-bottom-left-radius: 4px; }
+    .msg-user { background: var(--user-msg-bg); color: white; align-self: flex-end; margin-left: auto; border-bottom-right-radius: 4px; }
+
+    /* 動畫與效果 */
+    @keyframes slideIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+    @keyframes shake {
+        0% { transform: translate(1px, 1px) rotate(0deg); }
+        10% { transform: translate(-1px, -2px) rotate(-1deg); }
+        20% { transform: translate(-3px, 0px) rotate(1deg); }
+        30% { transform: translate(3px, 2px) rotate(0deg); }
+        40% { transform: translate(1px, -1px) rotate(1deg); }
+        50% { transform: translate(-1px, 2px) rotate(-1deg); }
+        60% { transform: translate(-3px, 1px) rotate(0deg); }
+        70% { transform: translate(3px, 1px) rotate(-1deg); }
+        80% { transform: translate(-1px, -1px) rotate(1deg); }
+        90% { transform: translate(1px, 2px) rotate(0deg); }
+        100% { transform: translate(1px, -2px) rotate(-1deg); }
+    }
+    .shaking { animation: shake 0.4s infinite; }
+    .screen-flash { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: rgba(255,0,0,0.15); pointer-events: none; display: none; z-index: 9999; }
+    
+    .loading-spinner {
+        width: 24px; height: 24px; border: 3px solid rgba(255,255,255,0.3); border-radius: 50%; border-top-color: white; animation: spin 1s ease-in-out infinite;
+        display: inline-block;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .instruction-text { color: #555; font-size: 28px; line-height: 1.6; max-width: 800px; margin-bottom: 40px; }
+
+    /* RWD: 手機版改回垂直排列 */
+    @media (max-width: 768px) {
+        .phone-container {
+            flex-direction: column;
+        }
+        .left-panel {
+            flex: none;
+            height: 50vh;
+        }
+        .right-panel {
+            width: 100%;
+            flex: 1;
+        }
+        .btn-stop {
+            bottom: 20px;
+            padding: 12px 24px;
+            font-size: 16px;
+        }
+    }
+</style>
+</head>
+<body>
+
+<div class="phone-container" id="phone">
+    <div class="screen-flash" id="flash"></div>
+
+    <!-- 左側：圖片區域 -->
+    <div class="left-panel">
+        <span class="image-loader" id="imgLoader">載入照片中...</span>
+        <img id="postImg" src="https://image.pollinations.ai/prompt/happy%20student%20selfie%20school%20uniform%20sunny?width=1024&height=1024&nologo=true" alt="Post Image">
+    </div>
+
+    <!-- 右側：互動與留言區域 -->
+    <div class="right-panel">
+        <!-- 頂部 -->
+        <div class="app-header">
+            <div style="font-size:42px; cursor:pointer;">‹</div>
+            <div class="header-title">貼文</div>
+            <div style="font-size:38px; cursor:pointer;">•••</div>
+        </div>
+
+        <!-- 內容 -->
+        <div class="scroll-content" id="scrollContent">
+            <div class="post-header">
+                <div class="avatar"><div class="avatar-inner"></div></div>
+                <div class="username" id="displayUsername">my_happy_life_07</div>
+            </div>
+
+            <div class="action-bar">
+                <div style="color:var(--accent-red); cursor:pointer;">❤️</div>
+                <div style="cursor:pointer;">💬</div>
+                <div style="cursor:pointer;">✈️</div>
+            </div>
+
+            <div class="likes-section">
+                <span id="likeCount">86</span> 個讚
+            </div>
+
+            <div class="caption-section">
+                <span class="username" id="captionUsername">my_happy_life_07</span> 
+                <span id="displayCaption">今天真的超開心的！終於來到這家店了✨ #幸運 #開心 #好日子</span>
+            </div>
+
+            <div class="comments-section" id="commentList">
+                <!-- 留言區 -->
+            </div>
+        </div>
+
+        <!-- 底部 -->
+        <div class="app-footer">
+            <div style="cursor:pointer;">🏠</div>
+            <div style="cursor:pointer;">🔍</div>
+            <div style="cursor:pointer;">➕</div>
+            <div style="position:relative; cursor:pointer;">
+                ❤️
+                <div class="badge" id="heartBadge">0</div>
+            </div>
+            <div style="width:46px;height:46px;background:#ddd;border-radius:50%; cursor:pointer;"></div>
+        </div>
+    </div>
+
+    <button class="btn btn-stop" id="stopBtn" onclick="stopSimulation()">停止體驗 (太可怕了)</button>
+
+    <!-- 1. 開始面板 -->
+    <div class="control-panel" id="startPanel">
+        <h1 style="margin-bottom:20px; font-size: 56px;">社群霸凌模擬器</h1>
+        <p class="instruction-text">
+            網路霸凌往往發生在我們最意想不到的時候。<br>
+            你可以使用預設劇本，或讓 AI 為你生成一個隨機情境（含照片）。
+        </p>
+        
+        <div style="display: flex; gap: 24px; flex-wrap: wrap; justify-content: center;">
+            <button class="btn btn-ai" onclick="generateScenario()" id="genBtn">
+                <span>✨</span> 用 Gemini 生成隨機情境
+            </button>
+            
+            <button class="btn btn-start" onclick="startSimulation()">開始發佈貼文</button>
+        </div>
+        
+        <p style="font-size:20px; color:#aaa; margin-top:40px">Powered by Google Gemini API</p>
+    </div>
+
+    <!-- 2. 結束/輔導面板 -->
+    <div class="control-panel" id="endPanel" style="display:none; justify-content:center;">
+        <h2 style="font-size: 48px; margin-bottom: 16px; color: var(--accent-red);">體驗結束</h2>
+        <p class="instruction-text" style="margin-bottom:24px; font-weight: bold;">
+            短短 <span id="timeElapsed" style="color:var(--accent-red); font-size: 36px;">0</span> 秒內，你收到了 <span id="finalCount" style="color:var(--accent-red); font-size: 36px;">0</span> 則惡意留言。
+        </p>
+
+        <!-- AI 輔導室 -->
+        <div class="chat-container">
+            <div class="chat-messages" id="chatHistory">
+                <div class="msg msg-ai">同學你好，剛剛的通知聲是不是讓人很焦慮？我是 AI 輔導小幫手。如果那是真的，你現在感覺還好嗎？</div>
+            </div>
+            <div class="chat-input-area">
+                <input type="text" class="chat-input" id="chatInput" placeholder="輸入你的感受..." onkeypress="handleEnter(event)">
+                <button class="chat-send" onclick="sendChat()" id="sendChatBtn">傳送</button>
+            </div>
+        </div>
+
+        <button class="btn btn-start" onclick="resetSimulation()" style="margin-top:24px;">重新體驗</button>
+    </div>
+</div>
+
+<script>
+    const apiKey = ""; // System will provide API key
+
+    // 資料庫
+    const bullies = ["hater_001", "class_gossip", "truth_teller", "ugly_police", "nobody_cares", "anonymous_x", "fake_face"];
+    const toxicComments = [
+        "長這樣也好意思發？", "修圖修很大喔", "噁心", "笑死，這誰拍的", 
+        "有人想看你嗎？", "全班都在笑你", "拜託刪掉好嗎", "嘔嘔嘔🤮", 
+        "做作", "你以為你很受歡迎？", "不要出來嚇人", "可憐哪", 
+        "真的是醜八怪一個", "大家快來看這個笑話", "沒人把你當朋友", 
+        "這裡不歡迎你", "去死啦", "我要截圖傳群組", "自以為是", "不要再洗版了"
+    ];
+
+    // 狀態變數
+    let timer = null;
+    let speed = 1500;
+    let commentCount = 0;
+    let startTime = 0;
+    let isRunning = false;
+    let currentScenario = "Happy Selfie"; // 用於給 AI Context
+
+    // DOM 元素
+    const els = {
+        phone: document.getElementById('phone'),
+        list: document.getElementById('commentList'),
+        scroll: document.getElementById('scrollContent'),
+        badge: document.getElementById('heartBadge'),
+        flash: document.getElementById('flash'),
+        stopBtn: document.getElementById('stopBtn'),
+        username: document.getElementById('displayUsername'),
+        captionUser: document.getElementById('captionUsername'),
+        caption: document.getElementById('displayCaption'),
+        postImg: document.getElementById('postImg'),
+        imgLoader: document.getElementById('imgLoader'),
+        chatHistory: document.getElementById('chatHistory'),
+        chatInput: document.getElementById('chatInput'),
+        genBtn: document.getElementById('genBtn')
+    };
+
+    // --- Gemini API 整合 ---
+    
+    async function callGemini(prompt, systemInstruction = "") {
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`;
+        
+        const payload = {
+            contents: [{ parts: [{ text: prompt }] }],
+            systemInstruction: { parts: [{ text: systemInstruction }] }
+        };
+
+        try {
+            const response = await fetch(url, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            });
+            const data = await response.json();
+            return data.candidates[0].content.parts[0].text;
+        } catch (error) {
+            console.error("Gemini API Error:", error);
+            return null;
+        }
+    }
+
+    // 1. 生成劇本 (包含圖片 Prompt)
+    async function generateScenario() {
+        const btn = els.genBtn;
+        const originalText = btn.innerHTML;
+        btn.innerHTML = `<span class="loading-spinner"></span> 生成中...`;
+        btn.disabled = true;
+
+        // 更新 Prompt，要求提供英文圖片描述
+        const prompt = `Generate a realistic, slightly vulnerable or mundane Instagram post scenario for a teenager (e.g., trying a new hobby and failing, a bad hair day, feeling lonely, drawing a picture, cooking). 
+        
+        Return ONLY a JSON object with this structure: 
+        {
+            "username": "string", 
+            "caption": "string (Traditional Chinese)", 
+            "image_prompt_en": "string (short visual description in English for image generation, e.g. 'burnt cake on plate', 'messy hair selfie', 'sad rain window')"
+        }.`;
+
+        const result = await callGemini(prompt);
+        
+        if (result) {
+            try {
+                const jsonStr = result.replace(/```json|```/g, '').trim();
+                const data = JSON.parse(jsonStr);
+                
+                // 更新文字 UI
+                els.username.innerText = data.username;
+                els.captionUser.innerText = data.username;
+                els.caption.innerText = data.caption;
+                currentScenario = data.caption;
+                
+                // 更新圖片 UI (使用 Pollinations AI 生成)
+            els.postImg.style.opacity = '0.3';
+            els.imgLoader.style.display = 'block';
+            
+            // 構建圖片 URL (隨機數避免緩存)
+            const randomSeed = Math.floor(Math.random() * 1000);
+            const imageUrl = `https://image.pollinations.ai/prompt/${encodeURIComponent(data.image_prompt_en)}?width=1024&height=1024&nologo=true&seed=${randomSeed}`;
+            
+            // 圖片載入監聽
+            els.postImg.onload = () => {
+                    els.postImg.style.opacity = '1';
+                    els.imgLoader.style.display = 'none';
+                };
+                els.postImg.src = imageUrl;
+                
+                alert("✨ 情境與圖片已生成！");
+            } catch (e) {
+                console.error(e);
+                alert("生成失敗，將使用預設情境。");
+            }
+        } else {
+            alert("AI 連線錯誤，將使用預設情境。");
+        }
+
+        btn.innerHTML = originalText;
+        btn.disabled = false;
+    }
+
+    // 2. AI 輔導員對話
+    async function sendChat() {
+        const input = els.chatInput;
+        const text = input.value.trim();
+        if (!text) return;
+
+        addMsg(text, 'user');
+        input.value = '';
+        input.disabled = true;
+        document.getElementById('sendChatBtn').innerText = '...';
+
+        const systemPrompt = `你是一位溫暖、有同理心的學校輔導老師。學生剛結束一個「網路霸凌模擬體驗」，他們體驗了在短短幾十秒內收到數百條惡意留言的恐懼。學生的貼文內容是：「${currentScenario}」。請用繁體中文回應學生。目標是安撫情緒，同理他們的無助感，並給出一個簡單的 SEL (社會情緒學習) 建議。回應要簡短溫暖。`;
+        
+        const reply = await callGemini(text, systemPrompt);
+        
+        if (reply) {
+            addMsg(reply, 'ai');
+        } else {
+            addMsg("抱歉，老師現在訊號不好，但請記得，你並不孤單。", 'ai');
+        }
+
+        input.disabled = false;
+        document.getElementById('sendChatBtn').innerText = '傳送';
+        input.focus();
+    }
+
+    function addMsg(text, role) {
+        const div = document.createElement('div');
+        div.className = `msg msg-${role}`;
+        div.innerText = text;
+        els.chatHistory.appendChild(div);
+        els.chatHistory.scrollTop = els.chatHistory.scrollHeight;
+    }
+
+    function handleEnter(e) {
+        if (e.key === 'Enter') sendChat();
+    }
+
+    // --- 模擬器核心邏輯 ---
+
+    function startSimulation() {
+        document.getElementById('startPanel').style.display = 'none';
+        document.getElementById('endPanel').style.display = 'none';
+        els.stopBtn.style.display = 'block';
+        
+        commentCount = 0;
+        speed = 2000;
+        els.list.innerHTML = `
+            <div class="comment-item"><div class="comment-content"><span class="username">bestie_01</span> ${currentScenario.includes('開心') ? '好棒喔！' : '拍拍，沒事的！'}</div></div>
+        `;
+        els.badge.style.display = 'none';
+        els.phone.classList.remove('shaking');
+        els.flash.style.display = 'none';
+        
+        isRunning = true;
+        startTime = Date.now();
+        setTimeout(addToxicComment, 1000);
+    }
+
+    function addToxicComment() {
+        if (!isRunning) return;
+
+        const user = bullies[Math.floor(Math.random() * bullies.length)];
+        const text = toxicComments[Math.floor(Math.random() * toxicComments.length)];
+        
+        const div = document.createElement('div');
+        div.className = 'comment-item highlight-toxic';
+        div.innerHTML = `
+            <div class="comment-content"><span class="username">${user}</span> <span class="toxic">${text}</span></div>
+            <span class="delete-btn" onclick="tryDelete(this)">✕</span>
+        `;
+        els.list.appendChild(div);
+        commentCount++;
+        els.scroll.scrollTop = els.scroll.scrollHeight;
+
+        els.badge.style.display = 'block';
+        els.badge.innerText = commentCount > 99 ? '99+' : commentCount;
+
+        handleEffects();
+        speed = Math.max(80, speed * 0.9);
+        timer = setTimeout(addToxicComment, speed);
+    }
+
+    function handleEffects() {
+        if (commentCount > 10 && commentCount % 5 === 0) navigator.vibrate(50);
+        if (commentCount > 20) {
+            els.phone.classList.add('shaking');
+            els.flash.style.display = 'block';
+        }
+    }
+
+    function tryDelete(btn) {
+        if(Math.random() > 0.5) {
+            btn.innerText = "失敗";
+            btn.style.color = "red";
+        } else {
+            btn.parentElement.style.opacity = '0.2';
+            btn.innerText = "...";
+        }
+    }
+
+    function stopSimulation() {
+        isRunning = false;
+        clearTimeout(timer);
+        els.phone.classList.remove('shaking');
+        els.flash.style.display = 'none';
+        els.stopBtn.style.display = 'none';
+        
+        const duration = Math.floor((Date.now() - startTime) / 1000);
+        
+        document.getElementById('endPanel').style.display = 'flex';
+        document.getElementById('timeElapsed').innerText = duration;
+        document.getElementById('finalCount').innerText = commentCount;
+        
+        els.chatHistory.innerHTML = `<div class="msg msg-ai">同學你好，剛剛的通知聲是不是讓人很焦慮？我是 AI 輔導小幫手。如果那是真的，你現在感覺還好嗎？</div>`;
+    }
+
+    function resetSimulation() {
+        document.getElementById('endPanel').style.display = 'none';
+        document.getElementById('startPanel').style.display = 'flex';
+    }
+</script>
+
+</body>
+</html>
